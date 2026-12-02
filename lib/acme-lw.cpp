@@ -264,8 +264,8 @@ pair<string, string> makeCertificateSigningRequest(const std::list<std::string>&
 
     X509_REQptr req(X509_REQ_new());
 
-    X509_NAME * cn = X509_REQ_get_subject_name(*req);
-    if (!X509_NAME_add_entry_by_txt(cn,
+    const X509_NAME * cn = X509_REQ_get_subject_name(*req);
+    if (!X509_NAME_add_entry_by_txt(const_cast<X509_NAME*>(cn),
                                     "CN",
                                     MBSTRING_ASC,
                                     reinterpret_cast<const unsigned char*>(domainNames.front().c_str()),
