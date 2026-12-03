@@ -62,6 +62,12 @@ struct Ptr
         }
     }
 
+    Ptr(Ptr&& ptr)
+        : ptr_(ptr.ptr_)
+    {
+        ptr.ptr_ = nullptr;
+    }
+
     ~Ptr()
     {
         if (ptr_)
