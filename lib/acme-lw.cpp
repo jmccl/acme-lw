@@ -13,6 +13,7 @@
 // This should probably be a git submodule, but the repo is huge.
 #include "json.hpp"
 
+#include <openssl/ec.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
 #include <openssl/rand.h>
@@ -110,6 +111,7 @@ typedef Ptr<BIO, BIO_free_all>                                  BIOptr;
 typedef Ptr<BIGNUM, BN_clear_free>                              BIGNUMptr;
 typedef Ptr<EVP_MD_CTX, EVP_MD_CTX_free>                        EVP_MD_CTXptr;
 typedef Ptr<EVP_PKEY, EVP_PKEY_free>                            EVP_PKEYptr;
+typedef Ptr<EVP_PKEY_CTX, EVP_PKEY_CTX_free>                    EVP_PKEY_CTXptr;
 typedef Ptr<X509, X509_free>                                    X509ptr;
 typedef Ptr<X509_REQ, X509_REQ_free>                            X509_REQptr;
 
@@ -230,10 +232,26 @@ string urlSafeBase64Encode(const BIGNUM * bn)
     return urlSafeBase64Encode(buffer);
 }
 
-// returns pair<CSR, privateKey>
-pair<string, string> makeCertificateSigningRequest(const std::list<std::string>& domainNames)
+EVP_PKEYptr makeCertificateKey(acme_lw::AcmeClient::CertificateKeyType keyType)
 {
-    // Bump from 2048 to 4096
+    if (keyType == acme_lw::AcmeClient::CertificateKeyType::ECDSA)
+    {
+        EVP_PKEY_CTXptr context(EVP_PKEY_CTX_new_id(EVP_PKEY_EC, nullptr));
+        if (EVP_PKEY_keygen_init(*context) != 1 ||
+            EVP_PKEY_CTX_set_ec_paramgen_curve_nid(*context, NID_X9_62_prime256v1) != 1)
+        {
+            throw acme_lw::AcmeException("Failure initializing ECDSA key generation");
+        }
+
+        EVP_PKEY* rawKey = nullptr;
+        if (EVP_PKEY_keygen(*context, &rawKey) != 1)
+        {
+            throw acme_lw::AcmeException("Failure in EVP_PKEY_keygen for ECDSA");
+        }
+
+        return EVP_PKEYptr(rawKey);
+    }
+
     // https://www.schneier.com/blog/archives/2023/01/breaking-rsa-with-a-quantum-computer.html
     const int bits = 4096;
 
@@ -258,9 +276,17 @@ pair<string, string> makeCertificateSigningRequest(const std::list<std::string>&
         throw acme_lw::AcmeException("Failure in EVP_PKEY_assign_RSA");
     }
     rsa.clear();     // rsa will be freed when key is freed.
+    return key;
 #else
-    EVP_PKEYptr key(EVP_RSA_gen(bits));
+    return EVP_PKEYptr(EVP_RSA_gen(bits));
 #endif
+}
+
+// returns pair<CSR, privateKey>
+pair<string, string> makeCertificateSigningRequest(const std::list<std::string>& domainNames,
+                                                   acme_lw::AcmeClient::CertificateKeyType keyType)
+{
+    EVP_PKEYptr key = makeCertificateKey(keyType);
 
     X509_REQptr req(X509_REQ_new());
 
@@ -557,7 +583,10 @@ struct AcmeClientImpl
         wait(challengeStatusUrl, "Failure / timeout verifying challenge passed");
     }
 
-    Certificate issueCertificate(const list<string>& domainNames, AcmeClient::Callback callback, AcmeClient::Challenge chg)
+    Certificate issueCertificate(const list<string>& domainNames,
+                                 AcmeClient::Callback callback,
+                                 AcmeClient::Challenge chg,
+                                 AcmeClient::CertificateKeyType keyType)
     {
         if (domainNames.empty())
         {
@@ -647,7 +676,7 @@ struct AcmeClientImpl
         }
 
         // Request the certificate
-        auto r = makeCertificateSigningRequest(domainNames);
+        auto r = makeCertificateSigningRequest(domainNames, keyType);
         string csr = r.first;
         string privateKey = r.second;
         sendRequest<vector<char>>(json.at("finalize"),
@@ -680,9 +709,12 @@ AcmeClient::AcmeClient(const string& accountPrivateKey)
 
 AcmeClient::~AcmeClient() = default;
 
-Certificate AcmeClient::issueCertificate(const std::list<std::string>& domainNames, Callback callback, Challenge chg)
+Certificate AcmeClient::issueCertificate(const std::list<std::string>& domainNames,
+                                         Callback callback,
+                                         Challenge chg,
+                                         CertificateKeyType keyType)
 {
-    return impl_->issueCertificate(domainNames, callback, chg);
+    return impl_->issueCertificate(domainNames, callback, chg, keyType);
 }
 
 void AcmeClient::init(Environment env)
