@@ -61,7 +61,7 @@ int main(int argc, char * argv[])
                 << "  * options are:\n"
                 << "      -stg: use the Let's Encrypt staging environment (default is production)\n"
                 << "      -dns: use a DNS challenge (default is HTTP)\n"
-                << "      -ecdsa: generate an ECDSA P-256 certificate key (default is RSA-4096)\n";
+                << "      -ecdsa: generate an ECDSA P-384 certificate key (default is RSA-4096)\n";
         return 0;
     }
 

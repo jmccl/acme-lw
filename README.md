@@ -82,7 +82,7 @@ reads the account private key (in PEM format) from disk, so it needs to be reada
 You'll need to decide whether that's acceptable and if so which user you want to use. (You probably want to
 create one solely for this purpose.)
 
-The certificate issued uses a 4,096 bit RSA key or an ECDSA P-256 key.
+The certificate issued uses a 4,096 bit RSA key or an ECDSA P-384 key.
 
 
 

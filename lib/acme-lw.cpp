@@ -244,7 +244,7 @@ EVP_PKEYptr makeCertificateKey(acme_lw::AcmeClient::CertificateKeyType keyType)
     {
         EVP_PKEY_CTXptr context(EVP_PKEY_CTX_new_id(EVP_PKEY_EC, nullptr));
         if (EVP_PKEY_keygen_init(*context) != 1 ||
-            EVP_PKEY_CTX_set_ec_paramgen_curve_nid(*context, NID_X9_62_prime256v1) != 1)
+            EVP_PKEY_CTX_set_ec_paramgen_curve_nid(*context, NID_secp384r1) != 1)
         {
             throw acme_lw::AcmeException("Failure initializing ECDSA key generation");
         }
